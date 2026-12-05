@@ -1,0 +1,15 @@
+# Local uploads and user data
+/storage/uploads/*
+!/storage/uploads/.htaccess
+
+# Python environment, dependencies, and model cache
+/ai_service/.venv/
+/ai_service/model_cache/
+/ai_service/.dependencies-installed
+/ai_service/__pycache__/
+*.py[cod]
+
+# Local environment/config files
+.env
+.env.*
+!.env.example
