@@ -34,7 +34,7 @@ $matches = $statement->fetchAll();
                 <?php foreach ($matches as $match): ?>
                     <article class="match-card">
                         <div class="match-score"><strong><?= number_format((float)$match['similarity_score'], 1) ?>%</strong><span>visual similarity</span></div>
-                        <div class="match-details"><span class="item-category"><?= e(strtoupper($match['candidate_type'])) ?> REPORT</span><h2><?= e($match['candidate_name']) ?></h2><p>📍 <?= e($match['candidate_location']) ?></p><p>Status: <?= e(ucfirst($match['match_status'])) ?></p></div>
+                        <div class="match-details"><span class="item-category"><?= e(strtoupper($match['candidate_type'])) ?> REPORT</span><h2><?= e($match['candidate_name']) ?></h2><p class="match-location"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2.2" stroke="currentColor" stroke-width="1.6"/></svg><?= e($match['candidate_location']) ?></p><p>Status: <?= e(ucfirst($match['match_status'])) ?></p></div>
                         <a class="view-item-btn" href="view-item.php?id=<?= (int)$match['candidate_id'] ?>">View Report</a>
                     </article>
                 <?php endforeach; ?>

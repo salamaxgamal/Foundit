@@ -19,8 +19,8 @@ unset($_SESSION['report_error']);
         <div class="report-heading"><h1>Report a Found Item</h1><p>Help someone find their missing belongings.</p></div>
         <?php if ($errorMessage !== ''): ?><div class="error-banner"><?= e($errorMessage) ?></div><?php endif; ?>
         <div class="report-tabs">
-            <a href="report-lost.php" class="tab">🔍 I Lost Something</a>
-            <a href="report-found.php" class="tab active-tab">📦 I Found Something</a>
+            <a href="report-lost.php" class="tab"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2" stroke="currentColor" stroke-width="1.7"/><path d="m15 15 4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>I Lost Something</a>
+            <a href="report-found.php" class="tab active-tab"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3.5 7.5 8.5-4 8.5 4v9l-8.5 4-8.5-4v-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m3.8 7.7 8.2 4 8.2-4M12 12v8.2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>I Found Something</a>
         </div>
         <form class="report-form" action="submit-found.php" method="post" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -33,7 +33,7 @@ unset($_SESSION['report_error']);
             <div class="form-group"><label>Date Found <span>*</span></label><input type="date" name="event_date" required></div>
             <div class="form-group"><label>Upload Photo(s) <span>*</span></label><input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple required><small>Choose up to 3 JPG, PNG, or WEBP images, maximum 5 MB each.</small></div>
             <p class="form-note">This report will be saved to your account: <?= e($_SESSION['user_name'] ?? '') ?></p>
-            <div class="form-buttons"><button type="submit" class="found-submit-btn">📦 Post Found Item</button><a href="index.php" class="cancel-btn">Cancel</a></div>
+            <div class="form-buttons"><button type="submit" class="found-submit-btn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3.5 7.5 8.5-4 8.5 4v9l-8.5 4-8.5-4v-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m3.8 7.7 8.2 4 8.2-4M12 12v8.2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Post Found Item</button><a href="index.php" class="cancel-btn">Cancel</a></div>
         </form>
     </main>
 </body>

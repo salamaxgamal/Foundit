@@ -829,3 +829,23 @@ body {
 .match-details h2 { margin: 6px 0; color: #123b80; }
 .empty-matches { max-width: 700px; margin: 30px auto; padding: 35px; border-radius: 16px; background: white; text-align: center; }
 @media (max-width: 700px) { .match-card { align-items: flex-start; flex-direction: column; } .match-score { justify-items: start; } }
+
+/* Small interface icons and spacing fixes */
+.logo-icon svg { display: block; width: 21px; height: 21px; }
+.nav-user { display: inline-flex; align-items: center; gap: 7px; }
+.nav-user svg { display: block; width: 16px; height: 16px; }
+.buttons .btn svg, .form-buttons button svg { width: 16px; height: 16px; margin-right: 8px; vertical-align: middle; }
+.tab svg { width: 15px; height: 15px; margin-right: 7px; vertical-align: middle; }
+.search-box svg { width: 19px; height: 19px; flex: 0 0 auto; color: #64748b; }
+.item-placeholder { display: flex; align-items: center; justify-content: center; }
+.item-placeholder svg { width: 64px; height: 64px; color: #0879e8; }
+.item-meta-detail { display: flex; align-items: center; gap: 7px; }
+.item-meta-detail svg { width: 14px; height: 14px; flex: 0 0 auto; color: #718096; }
+.no-results > svg { width: 42px; height: 42px; color: #0879e8; }
+.match-location { display: flex; align-items: center; gap: 7px; }
+.match-location svg { width: 15px; height: 15px; flex: 0 0 auto; color: #64748b; }
+.empty-matches { display: grid; justify-items: center; gap: 12px; }
+.empty-matches h2, .empty-matches p { margin: 0; }
+.empty-matches p { line-height: 1.55; }
+.empty-matches .btn { display: inline-flex; align-items: center; justify-content: center; justify-self: center; margin-top: 4px; line-height: 1.25; }
+.empty-matches .btn:focus-visible { outline: 3px solid rgba(39, 100, 196, .35); outline-offset: 3px; }
