@@ -4,3 +4,4 @@ python-multipart>=0.0.20
 transformers>=4.50,<5
 pillow>=11,<13
 hf_xet>=1.1
+qdrant-client>=1.15,<2
