@@ -13,4 +13,4 @@ RUN pip install --no-cache-dir torch==2.15.0+cpu --index-url https://download.py
 RUN pip install --no-cache-dir -r requirements.txt
 COPY embedder.py matcher.py semantic.py vector_store.py main.py ./
 EXPOSE 8000
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port \"${PORT:-8000}\""]
