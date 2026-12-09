@@ -60,7 +60,7 @@ MatchesEndpoints.Map(app);
 MessagesEndpoints.Map(app);
 AdminEndpoints.Map(app);
 
-// The SQL file creates the schema; this waits for it and seeds only categories.
+// Create the base and additive schemas so an empty managed database is ready on first startup.
 await WarmDatabaseAsync(app);
 app.Run();
 
@@ -81,7 +81,11 @@ static async Task WarmDatabaseAsync(WebApplication app)
         await Task.Delay(TimeSpan.FromSeconds(2));
     }
     if (!connected) throw new InvalidOperationException("MySQL is not reachable. Check the mysql container and database initialization.");
-    using var script = new StreamReader(typeof(AppDb).Assembly.GetManifestResourceStream("Foundit.Api.Data.features.sql")!);
+    var assembly = typeof(AppDb).Assembly;
+    using var baseSchema = new StreamReader(assembly.GetManifestResourceStream("Foundit.Api.Data.lost_found_db.sql")!);
+    foreach (var statement in (await baseSchema.ReadToEndAsync()).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        await db.Database.ExecuteSqlRawAsync(statement);
+    using var script = new StreamReader(assembly.GetManifestResourceStream("Foundit.Api.Data.features.sql")!);
     await db.Database.ExecuteSqlRawAsync(await script.ReadToEndAsync());
     await db.Database.ExecuteSqlRawAsync("INSERT IGNORE INTO report_match_queue (report_id) SELECT id FROM reports WHERE status IN ('active','matched')");
     if (!await db.Categories.AnyAsync())

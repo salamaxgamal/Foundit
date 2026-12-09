@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Data/features.sql" />
+    <EmbeddedResource Include="../database/lost_found_db.sql" Link="Data/lost_found_db.sql" LogicalName="Foundit.Api.Data.lost_found_db.sql" />
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="8.0.3" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.34" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />

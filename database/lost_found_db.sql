@@ -1,9 +1,4 @@
--- Foundit MySQL schema, initialized by Docker Compose.
-CREATE DATABASE IF NOT EXISTS lost_found_db
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE lost_found_db;
+-- Foundit MySQL base schema.
 
 CREATE TABLE IF NOT EXISTS users (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
