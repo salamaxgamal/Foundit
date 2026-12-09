@@ -19,6 +19,7 @@ builder.Services.AddHttpClient<AiClient>(client =>
     client.Timeout = TimeSpan.FromMinutes(3);
 });
 builder.Services.AddScoped<ImageCleanup>();
+builder.Services.AddScoped<ReportMediaIndexer>();
 builder.Services.AddHostedService<MatchWorker>();
 builder.Services.AddSingleton<JwtTokens>();
 
@@ -88,6 +89,15 @@ static async Task WarmDatabaseAsync(WebApplication app)
     using var script = new StreamReader(assembly.GetManifestResourceStream("Foundit.Api.Data.features.sql")!);
     await db.Database.ExecuteSqlRawAsync(await script.ReadToEndAsync());
     await db.Database.ExecuteSqlRawAsync("INSERT IGNORE INTO report_match_queue (report_id) SELECT id FROM reports WHERE status IN ('active','matched')");
+    await db.Database.ExecuteSqlRawAsync("""
+        INSERT INTO report_match_queue (report_id)
+        SELECT DISTINCT reports.id
+        FROM reports
+        INNER JOIN report_images ON report_images.report_id = reports.id
+        LEFT JOIN report_ai_media ON report_ai_media.report_id = reports.id
+        WHERE reports.status IN ('active','matched') AND report_ai_media.report_id IS NULL
+        ON DUPLICATE KEY UPDATE revision = revision + 1, retry_after = NULL
+        """);
     if (!await db.Categories.AnyAsync())
     {
         db.Categories.AddRange(new[] { "Bags", "Phones", "Wallets", "Electronics", "Keys", "Clothing", "Other" }

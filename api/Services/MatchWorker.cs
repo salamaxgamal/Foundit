@@ -35,7 +35,8 @@ public sealed class MatchWorker(IServiceScopeFactory scopeFactory, ILogger<Match
                     continue;
                 }
                 var ai = scope.ServiceProvider.GetRequiredService<AiClient>();
-                await Evaluate(db, ai, job.ReportId, ct);
+                var mediaIndexer = scope.ServiceProvider.GetRequiredService<ReportMediaIndexer>();
+                await Evaluate(db, ai, mediaIndexer, job.ReportId, ct);
                 await db.MatchQueue.Where(w => w.ReportId == job.ReportId && w.Processed < job.Revision)
                     .ExecuteUpdateAsync(s => s.SetProperty(w => w.Processed, job.Revision).SetProperty(w => w.RetryAfter, (DateTime?)null), ct);
             }
@@ -53,17 +54,19 @@ public sealed class MatchWorker(IServiceScopeFactory scopeFactory, ILogger<Match
         }
     }
 
-    private static async Task Evaluate(AppDb db, AiClient ai, ulong id, CancellationToken ct)
+    private static async Task Evaluate(AppDb db, AiClient ai, ReportMediaIndexer mediaIndexer, ulong id, CancellationToken ct)
     {
         var active = db.Reports.AsNoTracking().Where(r => r.Status == "active" || r.Status == "matched").Include(r => r.Images);
         var source = await active.SingleOrDefaultAsync(r => r.Id == id, ct);
         if (source == null) return;
+        await mediaIndexer.SyncAsync(db, source, ct);
         ulong after = 0;
         while (true)
         {
             var batch = await active.Where(r => r.Id > after && r.ReportType != source.ReportType && r.UserId != source.UserId)
                 .OrderBy(r => r.Id).Take(48).ToListAsync(ct);
             if (batch.Count == 0) return;
+            foreach (var candidate in batch) await mediaIndexer.SyncAsync(db, candidate, ct);
             var scores = await ai.CompareAsync(ReportEvidence.From(source), batch.Select(ReportEvidence.From).ToArray(), ct);
             foreach (var score in scores)
             {

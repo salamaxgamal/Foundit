@@ -26,10 +26,15 @@ class ReportRanker:
         self.model_id = os.getenv("TEXT_MODEL_ID", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
         self.model = SentenceTransformer(self.model_id, device="cpu", trust_remote_code=False)
         self.image_embedder = image_embedder
-        self.uploads = Path(os.getenv("MATCH_UPLOADS_PATH", "/app/uploads"))
+        self.uploads = Path(os.getenv("MATCH_UPLOADS_PATH", "/data/uploads"))
         self.minimum = float(os.getenv("TEXT_MATCH_THRESHOLD", "0.55"))
+        self.minimum_visual = float(os.getenv("IMAGE_MATCH_THRESHOLD", "0.65"))
+        self.last_image_pairs = 0
+        self.last_visual_suggestions = 0
         if not 0 <= self.minimum <= 1:
             raise ValueError("TEXT_MATCH_THRESHOLD must be between 0 and 1")
+        if not 0 <= self.minimum_visual <= 1:
+            raise ValueError("IMAGE_MATCH_THRESHOLD must be between 0 and 1")
 
     @lru_cache(maxsize=3072)
     def text_vector(self, text):
@@ -56,21 +61,29 @@ class ReportRanker:
         source_name = self.text_vector(source.title)
         source_photos = self.images(source)
         results = []
+        image_pairs = 0
+        visual_suggestions = 0
         for other in comparison.candidates:
             description = float(source_text @ self.text_vector(other.description))
             title = float(source_name @ self.text_vector(other.title))
             semantic = 0.85 * description + 0.15 * title
-            if semantic < self.minimum:
+            other_photos = self.images(other) if source_photos else []
+            reason = "description"
+            visual = None
+            if other_photos:
+                image_pairs += 1
+                cosine = max(float(a @ b) for a in source_photos for b in other_photos)
+                visual = float(np.clip((cosine - 0.55) / 0.40, 0.0, 1.0))
+                reason = "description_image"
+            if semantic < self.minimum and (visual is None or visual < self.minimum_visual):
                 continue
             score = semantic
             if source.location and source.location.casefold() == other.location.casefold():
                 score += 0.02 * (1.0 - score)
-            other_photos = self.images(other) if source_photos else []
-            reason = "description"
-            if other_photos:
-                cosine = max(float(a @ b) for a in source_photos for b in other_photos)
-                visual = float(np.clip((cosine - 0.55) / 0.40, 0.0, 1.0))
-                score = 0.8 * score + 0.2 * visual
-                reason = "description_image"
+            if visual is not None:
+                score = 0.65 * score + 0.35 * visual
+                visual_suggestions += 1
             results.append(dict(id=other.id, score=round(float(np.clip(score, 0, 1)) * 100, 2), reason=reason))
+        self.last_image_pairs = image_pairs
+        self.last_visual_suggestions = visual_suggestions
         return sorted(results, key=lambda x: x["score"], reverse=True)

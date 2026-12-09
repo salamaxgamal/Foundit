@@ -5,7 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HF_HUB_CACHE=/models/hub \
     SENTENCE_TRANSFORMERS_HOME=/models/sentence-transformers \
     TRANSFORMERS_CACHE=/models/transformers \
-    FAISS_INDEX_PATH=/data/faiss/foundit
+    FAISS_INDEX_PATH=/data/faiss/foundit \
+    MATCH_UPLOADS_PATH=/data/uploads
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt ./

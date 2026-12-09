@@ -10,6 +10,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<ReportImage> ReportImages => Set<ReportImage>();
+    public DbSet<ReportAiMedia> ReportAiMedia => Set<ReportAiMedia>();
     public DbSet<ItemMatch> Matches => Set<ItemMatch>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Message> Messages => Set<Message>();
@@ -50,6 +51,12 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             entity.Property(x => x.IsPrimary).HasDefaultValue(false);
             entity.Property(x => x.UploadedAt).HasDefaultValueSql("CURRENT_TIMESTAMP").ValueGeneratedOnAdd();
             entity.HasOne(x => x.Report).WithMany(x => x.Images).HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ReportAiMedia>(entity =>
+        {
+            entity.ToTable("report_ai_media");
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP").ValueGeneratedOnAddOrUpdate();
+            entity.HasOne<Report>().WithMany().HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<ItemMatch>(entity =>
         {

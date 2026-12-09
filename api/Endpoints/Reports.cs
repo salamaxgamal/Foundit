@@ -124,7 +124,7 @@ public static class ReportsEndpoints
 
         // Saves validated user images, indexes found reports, and suggests visual matches for lost reports.
         app.MapPost("/api/reports/{id:long}/images", async (
-            ulong id, ClaimsPrincipal principal, HttpRequest request, AppDb db, AiClient ai,
+            ulong id, ClaimsPrincipal principal, HttpRequest request, AppDb db, ReportMediaIndexer mediaIndexer,
             IConfiguration config, ILoggerFactory loggerFactory, CancellationToken ct) =>
         {
             var report = await db.Reports.Include(entry => entry.Images)
@@ -176,19 +176,13 @@ public static class ReportsEndpoints
                 throw;
             }
 
-            var imageRows = await db.ReportImages.Where(image => image.ReportId == id).ToListAsync(ct);
-            if (report.ReportType == "found")
-            {
-                var aiFiles = imageRows.Select(image => new AiFile(
-                    Path.Combine(uploadRoot, Path.GetFileName(image.StoragePath)), image.StoragePath)).ToList();
-                try { await ai.AddItemAsync(id, aiFiles, ct); }
-                catch (Exception ex)
-                {
-                    loggerFactory.CreateLogger("ReportImages").LogError(ex, "Found report {ReportId} was saved but could not be indexed.", id);
-                    return Results.Problem("The photo was saved, but visual matching is not ready yet. Retry after the AI service is ready.", statusCode: 503);
-                }
-            }
             var result = await ReportQuery(db).FirstAsync(entry => entry.Id == id, ct);
+            try { await mediaIndexer.SyncAsync(db, result, ct); }
+            catch (Exception ex)
+            {
+                loggerFactory.CreateLogger("ReportImages").LogError(ex, "Report {ReportId} photos were saved but could not be synchronized with the AI service.", id);
+                return Results.Problem("The photos were saved, but image matching could not be updated yet. The report will be retried automatically.", statusCode: 503);
+            }
             return Results.Ok(ReportSummary.From(result));
         }).RequireAuthorization();
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 from contextlib import asynccontextmanager
@@ -9,6 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
@@ -18,11 +20,15 @@ from semantic import Comparison, ReportRanker
 
 MODEL_NAME = "clip-ViT-B-32"
 INDEX_BASE = Path(os.getenv("FAISS_INDEX_PATH", "/data/faiss/foundit"))
-UPLOADS_PATH = Path(os.getenv("MATCH_UPLOADS_PATH", "/app/uploads"))
+UPLOADS_PATH = Path(os.getenv("MATCH_UPLOADS_PATH", "/data/uploads"))
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 MAX_ITEM_IMAGES = 8
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+
+
+class DeleteItemRequest(BaseModel):
+    refs: list[str] = Field(default_factory=list)
 
 
 def validate_image(contents: bytes) -> bytes:
@@ -59,6 +65,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Foundit visual matching", version="1.0.0", lifespan=lifespan)
+logger = logging.getLogger("foundit.matcher")
 
 
 @app.get("/healthz")
@@ -74,6 +81,7 @@ async def add_item(
     item_id: str,
     images: list[UploadFile] = File(...),
     refs: str | None = Form(default=None),
+    index: bool = Form(default=True),
 ):
     if not images:
         raise HTTPException(status_code=400, detail="At least one image is required.")
@@ -102,21 +110,38 @@ async def add_item(
     async with app.state.lock:
         try:
             for filename, content in zip(filenames, raw_images):
-                await run_in_threadpool((UPLOADS_PATH / filename).write_bytes, content)
+                path = UPLOADS_PATH / filename
+                if not path.exists():
+                    await run_in_threadpool(path.write_bytes, content)
         except OSError as exc:
             raise HTTPException(status_code=503, detail="Could not persist item photos for matching.") from exc
         await run_in_threadpool(matcher.remove_item, item_id)
-        await run_in_threadpool(matcher.add_item, item_id, raw_images, [str(ref) for ref in refs_list])
+        if index:
+            await run_in_threadpool(matcher.add_item, item_id, raw_images, [str(ref) for ref in refs_list])
         await run_in_threadpool(matcher.save, INDEX_BASE)
-        return {"item_id": str(item_id), "images_indexed": len(raw_images), "vectors": len(matcher.store)}
+        return {
+            "item_id": str(item_id),
+            "images_stored": len(raw_images),
+            "images_indexed": len(raw_images) if index else 0,
+            "vectors": len(matcher.store),
+        }
 
 
 @app.delete("/items/{item_id}")
-async def delete_item(item_id: str):
+async def delete_item(item_id: str, request: DeleteItemRequest):
     matcher: ImageMatcher = app.state.matcher
     async with app.state.lock:
         removed = await run_in_threadpool(matcher.remove_item, item_id)
         await run_in_threadpool(matcher.save, INDEX_BASE)
+        for ref in request.refs:
+            filename = Path(str(ref)).name
+            if not re.fullmatch(r"[0-9a-f]{32}\.(?:jpg|png|webp)", filename):
+                raise HTTPException(status_code=400, detail="Image references must be valid stored photo names.")
+            try:
+                (UPLOADS_PATH / filename).unlink(missing_ok=True)
+            except PermissionError:
+                # In local Docker the API owns this shared uploads mount and exposes it read-only here.
+                pass
         return {"item_id": str(item_id), "vectors_removed": removed}
 
 
@@ -140,4 +165,11 @@ async def search(
 @app.post("/compare")
 async def compare(comparison: Comparison):
     async with app.state.lock:
-        return await run_in_threadpool(app.state.ranker.rank, comparison)
+        results = await run_in_threadpool(app.state.ranker.rank, comparison)
+        logger.info(
+            "Report comparison: candidates=%d, visual_pairs=%d, visual_suggestions=%d",
+            len(comparison.candidates),
+            app.state.ranker.last_image_pairs,
+            app.state.ranker.last_visual_suggestions,
+        )
+        return results
