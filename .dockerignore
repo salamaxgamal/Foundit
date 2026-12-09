@@ -1,0 +1,7 @@
+.git
+.env
+data
+docs/screens
+**/bin
+**/obj
+**/__pycache__

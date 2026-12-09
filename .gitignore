@@ -1,16 +1,13 @@
-# Local uploads and user data
-/storage/uploads/*
-!/storage/uploads/.htaccess
-
-# Python environment, dependencies, model cache, and persistent local vectors
-/ai_service/.venv/
-/ai_service/model_cache/
-/ai_service/.dependencies-installed*
-/ai_service/__pycache__/
-/ai_service/data/qdrant/
-*.py[cod]
-
-# Local environment/config files
 .env
-.env.*
-!.env.example
+data/mysql/**
+!data/mysql/.gitkeep
+data/uploads/**
+!data/uploads/.gitkeep
+data/faiss/**
+!data/faiss/.gitkeep
+data/models/**
+!data/models/.gitkeep
+**/bin/
+**/obj/
+**/__pycache__/
+*.py[cod]

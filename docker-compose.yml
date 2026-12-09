@@ -1,0 +1,77 @@
+services:
+  mysql:
+    image: mysql:8
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}"
+      MYSQL_DATABASE: lost_found_db
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+      - ./database/lost_found_db.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build:
+      context: ./api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=lost_found_db;User=root;Password=${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}"
+      Jwt__Key: "${JWT_KEY:?Set JWT_KEY in .env}"
+      Jwt__Issuer: Foundit
+      Jwt__Audience: Foundit.Web
+      Jwt__ExpiresHours: 24
+      AdminEmails__0: ${ADMIN_EMAIL:-admin@foundit.local}
+      Ai__BaseUrl: http://ai:8000
+      Storage__UploadsPath: /app/uploads
+    ports:
+      - "127.0.0.1:5000:8080"
+    volumes:
+      - ./data/uploads:/app/uploads
+
+  ai:
+    build:
+      context: ./ai
+    restart: unless-stopped
+    environment:
+      HF_HOME: /models/huggingface
+      HF_HUB_CACHE: /models/hub
+      SENTENCE_TRANSFORMERS_HOME: /models/sentence-transformers
+      TRANSFORMERS_CACHE: /models/transformers
+      FAISS_INDEX_PATH: /data/faiss/foundit
+      TEXT_MODEL_ID: ${TEXT_MODEL_ID:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      TEXT_MATCH_THRESHOLD: ${TEXT_MATCH_THRESHOLD:-0.55}
+      MATCH_UPLOADS_PATH: /app/uploads
+      OMP_NUM_THREADS: 2
+      TOKENIZERS_PARALLELISM: "false"
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - ./data/uploads:/app/uploads:ro
+      - ./data/faiss:/data/faiss
+      - ./data/models:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 45m
+
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8080:80"
