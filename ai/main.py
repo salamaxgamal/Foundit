@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -17,6 +18,7 @@ from semantic import Comparison, ReportRanker
 
 MODEL_NAME = "clip-ViT-B-32"
 INDEX_BASE = Path(os.getenv("FAISS_INDEX_PATH", "/data/faiss/foundit"))
+UPLOADS_PATH = Path(os.getenv("MATCH_UPLOADS_PATH", "/app/uploads"))
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 MAX_ITEM_IMAGES = 8
@@ -43,6 +45,7 @@ def validate_image(contents: bytes) -> bytes:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     INDEX_BASE.parent.mkdir(parents=True, exist_ok=True)
+    UPLOADS_PATH.mkdir(parents=True, exist_ok=True)
     matcher = await run_in_threadpool(ImageMatcher, model_name=MODEL_NAME)
     faiss_path = Path(str(INDEX_BASE) + ".faiss")
     metadata_path = Path(str(INDEX_BASE) + ".json")
@@ -88,9 +91,20 @@ async def add_item(
         raise HTTPException(status_code=400, detail="Image references must be a JSON list.") from exc
     if not isinstance(refs_list, list) or len(refs_list) != len(raw_images):
         raise HTTPException(status_code=400, detail="The image reference count must match the uploaded image count.")
+    filenames = []
+    for ref in refs_list:
+        filename = Path(str(ref)).name
+        if not re.fullmatch(r"[0-9a-f]{32}\.(?:jpg|png|webp)", filename):
+            raise HTTPException(status_code=400, detail="Image references must be valid stored photo names.")
+        filenames.append(filename)
 
     matcher: ImageMatcher = app.state.matcher
     async with app.state.lock:
+        try:
+            for filename, content in zip(filenames, raw_images):
+                await run_in_threadpool((UPLOADS_PATH / filename).write_bytes, content)
+        except OSError as exc:
+            raise HTTPException(status_code=503, detail="Could not persist item photos for matching.") from exc
         await run_in_threadpool(matcher.remove_item, item_id)
         await run_in_threadpool(matcher.add_item, item_id, raw_images, [str(ref) for ref in refs_list])
         await run_in_threadpool(matcher.save, INDEX_BASE)
