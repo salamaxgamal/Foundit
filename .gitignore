@@ -1,4 +1,9 @@
+# Local secrets and environment overrides
 .env
+.env.*
+!.env.example
+
+# Runtime data
 data/mysql/**
 !data/mysql/.gitkeep
 data/uploads/**
@@ -7,7 +12,20 @@ data/faiss/**
 !data/faiss/.gitkeep
 data/models/**
 !data/models/.gitkeep
+
+# Build and Python artifacts
 **/bin/
 **/obj/
 **/__pycache__/
 *.py[cod]
+*.log
+
+# Local editor and operating-system files
+.vs/
+.idea/
+.vscode/
+*.suo
+*.user
+.DS_Store
+Thumbs.db
+desktop.ini
