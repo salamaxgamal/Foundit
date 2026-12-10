@@ -17,10 +17,4 @@ CREATE TABLE IF NOT EXISTS report_match_queue (
   retry_after DATETIME NULL,
   FOREIGN KEY (report_id) REFERENCES reports(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
-
-CREATE TABLE IF NOT EXISTS report_ai_media (
-  report_id BIGINT UNSIGNED PRIMARY KEY,
-  photo_signature CHAR(64) NOT NULL,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (report_id) REFERENCES reports(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+-- Additive tables used by matching, messaging, and user preferences.

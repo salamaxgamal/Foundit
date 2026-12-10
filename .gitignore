@@ -3,24 +3,38 @@
 .env.*
 !.env.example
 
-# Runtime data
-data/mysql/**
-!data/mysql/.gitkeep
-data/uploads/**
-!data/uploads/.gitkeep
-data/faiss/**
-!data/faiss/.gitkeep
-data/models/**
-!data/models/.gitkeep
+# Runtime data; keep empty mount point placeholders only
+data/**
+!data/**/
+!data/**/.gitkeep
 
-# Build and Python artifacts
+# Python environments, caches, and generated files
+.venv/
+venv/
+env/
 **/bin/
 **/obj/
 **/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.cache/
+**/cache/
+**/*.egg-info/
 *.py[cod]
 *.log
+*.tmp
+*.bak
+.coverage
+coverage/
 
-# Local editor and operating-system files
+# JavaScript dependencies and build output
+node_modules/
+dist/
+build/
+npm-debug.log*
+
+# Local editor and operating system files
 .vs/
 .idea/
 .vscode/
@@ -29,3 +43,4 @@ data/models/**
 .DS_Store
 Thumbs.db
 desktop.ini
+/docs/screens/.gitkeep

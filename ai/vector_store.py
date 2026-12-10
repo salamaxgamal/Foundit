@@ -1,4 +1,4 @@
-"""تخزين الـ embeddings والبحث باستخدام FAISS (cosine similarity)."""
+"""Persist and search normalized image embeddings with FAISS."""
 from __future__ import annotations
 
 import json
@@ -10,13 +10,16 @@ import numpy as np
 
 
 def _p(path: Path, suffix: str) -> Path:
-    # append, don't replace, so names containing dots are safe
+    """Append a sidecar suffix without changing dots in the base name."""
     return Path(str(path) + suffix)
 
 class VectorStore:
+    """Store per-image vectors and map search results back to reports."""
+
     def __init__(self, dim: int):
+        """Create an empty inner-product index for normalized vectors."""
         self.dim = dim
-        # IndexFlatIP = inner product، ومع vectors متطبّعة يساوي cosine
+        # Inner product equals cosine similarity after L2 normalization.
         self.index = faiss.IndexFlatIP(dim)
         self.item_ids: list[str] = []
         self.image_refs: list[str] = []
@@ -26,6 +29,7 @@ class VectorStore:
 
     @staticmethod
     def _prep(vectors: np.ndarray) -> np.ndarray:
+        """Return contiguous float32 vectors normalized for cosine search."""
         v = np.ascontiguousarray(vectors, dtype=np.float32)
         if v.ndim == 1:
             v = v.reshape(1, -1)
@@ -33,15 +37,16 @@ class VectorStore:
         return v
 
     def add(self, item_id: str, vectors: np.ndarray, refs: list[str]) -> None:
+        """Add one or more vectors and their report and image references."""
         v = self._prep(vectors)
         if len(refs) != len(v):
-            raise ValueError("عدد refs لازم يساوي عدد الصور")
+            raise ValueError("The number of image references must match the vectors.")
         self.index.add(v)
         self.item_ids += [str(item_id)] * len(v)
         self.image_refs += refs
 
     def remove(self, item_id: str) -> int:
-        """FAISS Flat مش بيدعم الحذف بسهولة، فبنعيد بناء الفهرس."""
+        """Remove a report's vectors by rebuilding the flat index."""
         keep = [i for i, x in enumerate(self.item_ids) if x != str(item_id)]
         removed = len(self.item_ids) - len(keep)
         if removed == 0:
@@ -59,11 +64,11 @@ class VectorStore:
         return removed
 
     def search(self, query: np.ndarray, k: int = 5) -> list[tuple[str, float, str]]:
-        """يرجّع أعلى k أغراض مختلفة: [(item_id, cosine, image_ref)]."""
+        """Return up to k distinct reports as (ID, cosine score, image ref)."""
         if len(self) == 0:
             return []
         q = self._prep(query)
-        # نجيب أكتر من k لأن الغرض الواحد ممكن له أكتر من صورة
+        # Fetch extra image hits because several top results may belong to one report.
         fetch = min(len(self), max(k * 5, 50))
         sims, idxs = self.index.search(q, fetch)
 
@@ -79,6 +84,7 @@ class VectorStore:
         return [(item, s, self.image_refs[i]) for item, (s, i) in best.items()]
 
     def save(self, path: str | Path) -> None:
+        """Write the FAISS index and its associated report metadata."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         faiss.write_index(self.index, str(_p(path, ".faiss")))
@@ -88,6 +94,7 @@ class VectorStore:
         )
 
     def load(self, path: str | Path) -> None:
+        """Load the FAISS index and restore its report metadata."""
         path = Path(path)
         self.index = faiss.read_index(str(_p(path, ".faiss")))
         meta = json.loads(_p(path, ".json").read_text(encoding="utf-8"))

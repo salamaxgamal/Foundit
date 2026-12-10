@@ -5,6 +5,7 @@ using System.Text.Json;
 
 namespace Foundit.Api.Services;
 
+/// <summary>Calls the internal Python service for semantic and visual matching.</summary>
 public sealed class AiClient(HttpClient http)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -20,11 +21,10 @@ public sealed class AiClient(HttpClient http)
             ?? throw new InvalidDataException("The text comparison service returned an empty response.");
     }
 
-    public async Task AddItemAsync(ulong reportId, IReadOnlyList<AiFile> files, bool index, CancellationToken ct)
+    public async Task AddItemAsync(ulong reportId, IReadOnlyList<AiFile> files, CancellationToken ct)
     {
         using var content = new MultipartFormDataContent();
         content.Add(new StringContent(JsonSerializer.Serialize(files.Select(file => file.Ref))), "refs");
-        content.Add(new StringContent(index ? "true" : "false"), "index");
         foreach (var file in files)
         {
             var stream = File.OpenRead(file.FullPath);
@@ -36,13 +36,9 @@ public sealed class AiClient(HttpClient http)
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task DeleteItemAsync(ulong reportId, IReadOnlyList<string> refs, CancellationToken ct)
+    public async Task DeleteItemAsync(ulong reportId, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Delete, $"/items/{reportId}")
-        {
-            Content = JsonContent.Create(new { refs })
-        };
-        using var response = await http.SendAsync(request, ct);
+        using var response = await http.DeleteAsync($"/items/{reportId}", ct);
         response.EnsureSuccessStatusCode();
     }
 

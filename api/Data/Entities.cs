@@ -98,17 +98,6 @@ public sealed class ReportImage
     public Report Report { get; set; } = null!;
 }
 
-[Table("report_ai_media")]
-public sealed class ReportAiMedia
-{
-    [Key, Column("report_id")]
-    public ulong ReportId { get; set; }
-    [Required, MaxLength(64), Column("photo_signature")]
-    public string PhotoSignature { get; set; } = "";
-    [Column("updated_at", TypeName = "timestamp")]
-    public DateTime UpdatedAt { get; set; }
-}
-
 [Table("matches")]
 public sealed class ItemMatch
 {

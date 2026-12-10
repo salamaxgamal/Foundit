@@ -24,13 +24,10 @@ public sealed class ImageCleanup(
         }
         db.ReportImages.RemoveRange(rows);
         await db.SaveChangesAsync(ct);
-        await db.ReportAiMedia.Where(media => ids.Contains(media.ReportId)).ExecuteDeleteAsync(ct);
 
         foreach (var id in ids)
         {
-            var refs = rows.Where(row => row.ReportId == id)
-                .Select(row => Path.GetFileName(row.StoragePath)).ToArray();
-            try { await ai.DeleteItemAsync(id, refs, ct); }
+            try { await ai.DeleteItemAsync(id, ct); }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Could not remove report {ReportId} from the AI index.", id);

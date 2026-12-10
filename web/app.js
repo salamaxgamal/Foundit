@@ -1,4 +1,5 @@
 
+// Render public pages and report workflows using the shared UI helpers.
 const query = new URLSearchParams(location.search);
 function safeNext(){
   const next = query.get('next') || '/dashboard';

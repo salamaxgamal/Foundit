@@ -5,8 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HF_HUB_CACHE=/models/hub \
     SENTENCE_TRANSFORMERS_HOME=/models/sentence-transformers \
     TRANSFORMERS_CACHE=/models/transformers \
-    FAISS_INDEX_PATH=/data/faiss/foundit \
-    MATCH_UPLOADS_PATH=/data/uploads
+    FAISS_INDEX_PATH=/data/faiss/foundit
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt ./
@@ -14,4 +13,4 @@ RUN pip install --no-cache-dir torch==2.15.0+cpu --index-url https://download.py
 RUN pip install --no-cache-dir -r requirements.txt
 COPY embedder.py matcher.py semantic.py vector_store.py main.py ./
 EXPOSE 8000
-CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port \"${PORT:-8000}\""]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

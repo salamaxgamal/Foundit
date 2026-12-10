@@ -1,7 +1,6 @@
 """Image embeddings for the Foundit visual matcher."""
 from __future__ import annotations
 
-import gc
 from io import BytesIO
 from pathlib import Path
 from typing import TypeAlias
@@ -17,26 +16,13 @@ class ImageEmbedder:
     """Small CLIP image encoder matching the interface used by matcher.py."""
 
     def __init__(self, model_name: str):
-        # The short alias resolves to the sentence-transformers model requested in the project brief.
+        # Resolve the local alias to the Sentence Transformers CLIP image model.
         model_id = (
             "sentence-transformers/clip-ViT-B-32"
             if model_name in {"clip-ViT-B-32", "clip-ViT-B-32/"}
             else model_name
         )
         self.model = SentenceTransformer(model_id, device=None)
-        # Foundit's visual matcher only embeds images. SentenceTransformers' CLIP
-        # checkpoint also loads a text tower, which is unused here and consumes
-        # enough RAM to crowd out the multilingual report ranker on small hosts.
-        clip = next((
-            module for module in self.model.modules()
-            if hasattr(module, "vision_model")
-            and hasattr(module, "text_model")
-            and hasattr(module, "text_projection")
-        ), None)
-        if clip is not None:
-            clip.text_model = None
-            clip.text_projection = None
-            gc.collect()
         dimension = self.model.get_sentence_embedding_dimension()
         if dimension is None:
             # The CLIP-only SentenceTransformer module has no text sentence dimension.
